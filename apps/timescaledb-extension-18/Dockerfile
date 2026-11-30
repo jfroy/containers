@@ -14,7 +14,9 @@ RUN apt-get update && \
     gpg --dearmor < /tmp/timescaledb.gpg > /usr/share/keyrings/timescaledb-archive-keyring.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/timescaledb-archive-keyring.gpg] https://packagecloud.io/timescale/timescaledb/debian/ trixie main" > /etc/apt/sources.list.d/timescaledb.list && \
     apt-get update && \
-	apt-get install -y --no-install-recommends "timescaledb-2-postgresql-${PG_MAJOR}=${EXT_VERSION}*"
+	apt-get install -y --no-install-recommends \
+		"timescaledb-2-postgresql-${PG_MAJOR}=${EXT_VERSION}*" \
+		"timescaledb-2-loader-postgresql-${PG_MAJOR}=${EXT_VERSION}*"
 
 FROM scratch
 ARG PG_MAJOR
