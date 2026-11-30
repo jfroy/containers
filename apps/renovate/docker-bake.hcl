@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
-  default = "45.5.1"
+  default = "45.6.0"
 }
 
 variable "HELM_DOCS_VERSION" {
