@@ -11,7 +11,7 @@ variable "VERSION" {
 
 variable "AGE_VERSION" {
   // renovate: datasource=github-releases depName=FiloSottile/age
-  default = "v1.3.2"
+  default = "v1.4.0"
 }
 
 variable "FLATE_VERSION" {
