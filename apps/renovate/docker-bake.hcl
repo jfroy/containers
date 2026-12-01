@@ -11,7 +11,7 @@ variable "VERSION" {
 
 variable "HELM_DOCS_VERSION" {
   // renovate: datasource=github-releases depName=norwoodj/helm-docs
-  default = "v1.15.0"
+  default = "v1.15.1"
 }
 
 variable "HELM_SCHEMA_VERSION" {
