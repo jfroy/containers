@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=github-releases depName=VueTorrent/VueTorrent
-  default = "2.37.0"
+  default = "2.38.0"
 }
 
 variable "SOURCE" {
