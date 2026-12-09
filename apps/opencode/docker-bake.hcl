@@ -66,7 +66,7 @@ variable "TALHELPER_VERSION" {
 
 variable "TALOSCTL_VERSION" {
   // renovate: datasource=github-releases depName=siderolabs/talos
-  default = "v1.14.7"
+  default = "v1.14.8"
 }
 
 variable "TASK_VERSION" {
