@@ -26,7 +26,7 @@ variable "FLUX_VERSION" {
 
 variable "GH_VERSION" {
   // renovate: datasource=github-releases depName=cli/cli
-  default = "v2.106.1"
+  default = "v2.107.0"
 }
 
 variable "HELM_VERSION" {
