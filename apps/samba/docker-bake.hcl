@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=gitlab-tags depName=samba-team/samba
-  default = "4.25.2"
+  default = "4.25.3"
 }
 
 variable "SOURCE" {
