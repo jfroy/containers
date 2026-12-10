@@ -21,7 +21,7 @@ variable "FLATE_VERSION" {
 
 variable "FLUX_VERSION" {
   // renovate: datasource=github-releases depName=fluxcd/flux2
-  default = "v2.10.1"
+  default = "v2.10.2"
 }
 
 variable "GH_VERSION" {
