@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=github-releases depName=influxdata/telegraf
-  default = "1.40.4"
+  default = "1.41.0"
 }
 
 variable "SOURCE" {
