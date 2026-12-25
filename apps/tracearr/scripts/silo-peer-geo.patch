@@ -1,0 +1,99 @@
+--- jobs/poller/processor.js
++++ jobs/poller/processor.js
+@@ -19,6 +19,7 @@
+ import { isLeader } from '../../services/leaderLease.js';
+ import { requestSyncForUnknownKeys } from '../../services/libraryEventSync.js';
+ import { isLiveRow } from '../../services/liveServers.js';
++import { usesPeerGeo, peerGeo, peerFields } from '../../services/siloPeerGeo.js';
+ import { geoipService } from '../../services/geoip.js';
+ import { createMediaServerClient } from '../../services/mediaServer/index.js';
+ import { serverWatchedThreshold } from '../../services/mediaServer/byServerType.js';
+@@ -443,10 +444,12 @@
+     return processed.buffering && current !== 'stopped' ? current : processed.state;
+ }
+ /** A relayed client has no address of its own, so it is labeled instead of placed. */
+-function placeSession(processed, serverId, usePlexGeoip) {
++function placeSession(processed, server, usePlexGeoip) {
++    if (usesPeerGeo(server, processed.ipAddress))
++        return peerGeo(processed.ipAddress);
+     return processed.relayed
+         ? Promise.resolve(RELAYED_SESSION_GEO)
+-        : resolveSessionGeo(processed.ipAddress, serverId, usePlexGeoip);
++        : resolveSessionGeo(processed.ipAddress, server.id, usePlexGeoip);
+ }
+ /**
+  * Issue #121: Plex can reassign a playback's sessionKey, so an open row for the same
+@@ -555,7 +558,7 @@
+         await cacheService.setPendingSession(server.id, pendingKey, updatedData);
+         return { status: 'still-pending', updatedSession: buildPendingActiveSession(updatedData) };
+     }
+-    const geo = await placeSession(processed, server.id, usePlexGeoip);
++    const geo = await placeSession(processed, server, usePlexGeoip);
+     const createResult = await cacheService.withSessionCreateLock(server.id, processed.sessionKey, async () => {
+         // Two checks, deliberately redundant. The stillPending re-read catches
+         // a concurrent SSE confirm or discard that already cleared the pending
+@@ -1047,7 +1050,7 @@
+                         continue;
+                     }
+                     // Get GeoIP location (uses Plex API if enabled, falls back to MaxMind)
+-                    const geo = await placeSession(processed, server.id, usePlexGeoip);
++                    const geo = await placeSession(processed, server, usePlexGeoip);
+                     const createResult = await cacheService.withSessionCreateLock(server.id, processed.sessionKey, async () => {
+                         if (cacheService) {
+                             const stillPending = await cacheService.getPendingSession(server.id, pendingKey);
+@@ -1221,7 +1224,8 @@
+                     // no-op there.
+                     const existingSession = existingRow && existingRow.serverUserId !== userDetail.id ? null : existingRow;
+                     // Skip the GeoIP lookup when the IP matches the existing row - reuse its geo data.
+-                    const geo = existingSession?.ipAddress === processed.ipAddress
++                    const geo = !usesPeerGeo(server, processed.ipAddress) &&
++                        existingSession?.ipAddress === processed.ipAddress
+                         ? {
+                             city: existingSession.geoCity,
+                             region: existingSession.geoRegion,
+@@ -1235,7 +1239,7 @@
+                             asnOrganization: existingSession.geoAsnOrganization,
+                             isLocal: existingSession.isLocal ?? geoipService.isPrivateIP(processed.ipAddress),
+                         }
+-                        : await placeSession(processed, server.id, usePlexGeoip);
++                        : await placeSession(processed, server, usePlexGeoip);
+                     if (!existingSession) {
+                         // Issue #120: Stale cache entry - session key is in Redis but no active session exists in DB
+                         // Remove stale cache entry and create session with proper locking to prevent duplicates.
+@@ -1455,8 +1459,16 @@
+                     if (existingSession.sessionKey !== processed.sessionKey) {
+                         console.log(`[Poller] [${server.type.toUpperCase()}] Session ${sessionKey} session.Id changed: ${existingSession.sessionKey} → ${processed.sessionKey}`);
+                     }
++                    // An overlay address can stay constant across network and relay changes.
++                    const placement = usesPeerGeo(server, processed.ipAddress) ||
++                        usesPeerGeo(server, existingSession.ipAddress)
++                        ? peerFields(processed.ipAddress, geo)
++                        : undefined;
++                    const moved = placement &&
++                        Object.keys(placement).some((k) => placement[k] !== existingSession[k]);
+                     // Build base update payload
+                     const updatePayload = {
++                        ...placement,
+                         state: newState,
+                         quality: processed.quality,
+                         bitrate: processed.bitrate,
+@@ -1520,7 +1532,7 @@
+                     // Guarded by isNull(stoppedAt): a stop racing this write must not
+                     // resurrect the session into updatedSessions/cache.
+                     let wasStoppedConcurrently = false;
+-                    if (hasChanges || flushElapsed || mediaFilledIn) {
++                    if (moved || hasChanges || flushElapsed || mediaFilledIn) {
+                         const updateResult = await db
+                             .update(sessions)
+                             .set(updatePayload)
+--- services/geoip.js
++++ services/geoip.js
+@@ -3,7 +3,7 @@
+  */
+ import maxmind from 'maxmind';
+ import { GEOIP_CONFIG } from '@tracearr/shared';
+-const NULL_LOCATION = {
++export const NULL_LOCATION = {
+     city: null,
+     region: null,
+     country: null,
