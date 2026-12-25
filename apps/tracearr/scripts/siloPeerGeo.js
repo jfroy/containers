@@ -1,3 +1,4 @@
+import { isStaff } from '@tracearr/shared';
 import { readFile } from 'node:fs/promises';
 import { get } from 'node:https';
 import { BlockList, isIP } from 'node:net';
@@ -19,7 +20,7 @@ export function usesPeerGeo(server, ip) {
     isOverlay(ip)
   );
 }
-async function currentAddress(ip) {
+async function currentPeer(ip, details = false) {
   const dir = '/etc/silo-peer-geo/';
   const [ca, cert, key] = await Promise.all(
     ['ca.crt', 'tls.crt', 'tls.key'].map((name) => readFile(dir + name)),
@@ -34,11 +35,12 @@ async function currentAddress(ip) {
         key,
         agent: false,
         signal: AbortSignal.timeout(1500),
-        headers: { 'X-Overlay-IP': ip },
+        headers: { 'X-Overlay-IP': ip, ...(details && { 'X-Peer-Details': '1' }) },
       },
       (res) => {
         const direct = res.headers['x-direct-ip'];
         res.resume();
+        if (details) return resolve(displayPath(res.statusCode, res.headers));
         resolve(res.statusCode === 200 && typeof direct === 'string' ? direct : undefined);
       },
     );
@@ -48,7 +50,7 @@ async function currentAddress(ip) {
 // Keep the endpoint out of the session, cache keys, logs and Plex GeoIP.
 export async function peerGeo(ip) {
   try {
-    const addr = await currentAddress(ip);
+    const addr = await currentPeer(ip);
     if (addr && isIP(addr) && !isOverlay(addr) && !geoipService.isPrivateIP(addr)) {
       return { ...(await lookupGeoIP(addr, false)), isLocal: false };
     }
@@ -71,4 +73,47 @@ export function peerFields(ipAddress, geo) {
     geoAsnOrganization: geo.asnOrganization,
     isLocal: geo.isLocal,
   };
+}
+
+function displayPath(status, headers) {
+  if (status !== 200 && status !== 204) return { path: 'unknown' };
+  const path = headers['x-peer-path'];
+  const client = headers['x-client-ip'] ?? headers['x-direct-ip'];
+  if (
+    (path === 'direct' || (!path && status === 200)) &&
+    typeof client === 'string' &&
+    isIP(client) &&
+    !isOverlay(client)
+  )
+    return { path: 'direct', client };
+  if (path === 'peer-relay') return { path };
+  if (path === 'derp') {
+    const region = headers['x-derp-region'];
+    return {
+      path,
+      region: typeof region === 'string' && /^[a-z0-9-]{1,16}$/i.test(region) ? region : undefined,
+    };
+  }
+  return { path: 'unknown' };
+}
+
+// Invoked only after the existing session route checks server access and scope.
+// Never decorate cached session objects or serialize details in a normal response.
+export async function livePeer(request, reply, session) {
+  reply.header('Cache-Control', 'private, no-store');
+  if (
+    !isStaff(request.user.role) ||
+    session.stoppedAt ||
+    session.state === 'stopped' ||
+    !session.server ||
+    !usesPeerGeo(session.server, session.ipAddress)
+  )
+    return reply.code(204).send();
+  let details;
+  try {
+    details = await currentPeer(session.ipAddress, true);
+  } catch {
+    details = { path: 'unknown' };
+  }
+  return { overlay: session.ipAddress, ...details };
 }
