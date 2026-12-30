@@ -22,9 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libparse-yapp-perl \
     libpopt-dev \
     libreadline-dev \
-    libtalloc-dev \
     libtasn1-bin \
-    libtevent-dev \
     libtirpc-dev \
     liburing-dev \
     python3-dev \
@@ -77,7 +75,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libjansson4 \
         libpopt0 \
         libpython3.13 \
-        libtalloc2 \
         libtirpc3t64 \
         liburing2 \
         python3-pip \
