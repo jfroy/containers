@@ -6,7 +6,7 @@ variable "APP" {
 
 variable "VERSION" {
   // renovate: datasource=docker depName=ghcr.io/connorgallopo/tracearr
-  default = "3.4.0"
+  default = "3.5.0"
 }
 
 variable "SOURCE" {
